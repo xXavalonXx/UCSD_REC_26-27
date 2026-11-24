@@ -1,94 +1,118 @@
+// Break beam sensors
+const int sensor1 = 5;
+const int sensor2 = 4;
+const int sensor3 = 3;
 
+// Brake motors
+const int motor1 = 8;
+const int motor2 = 9;
+const int motor3 = 10;
 
-digitalWrite(9, HIGH);
-delayMicroseconds(10);
-digitalWrite(9, LOW);
-duration_us = pulseIn(8, HIGH);
-distance_cm = 0.017 * duration_us;
-/*
- * Created by ArduinoGetStarted, https://arduinogetstarted.com
- *
- * Arduino - Ultrasonic Sensor HC-SR04
- *
- * Wiring: Ultrasonic Sensor -> Arduino:
- * - VCC  -> 5VDC
- * - TRIG -> Pin 9
- * - ECHO -> Pin 8
- * - GND  -> GND
- *
- * Tutorial is available here: https://arduinogetstarted.com/tutorials/arduino-ultrasonic-sensor
- */
+// Buttons
+const int estop = 13;
+const int start = 12;
 
-int trigPin = 9;    // TRIG pin ---- output 
-int echoPin = 8;    // ECHO pin ---input 
+// Block occupancy (true = occupied)
+bool block1 = true;
+bool block2 = true;
+bool block3 = false;
 
+bool emergencyStop = false;
+bool running = false;
 
-
-float duration_us, distance_cm;
+// Previous sensor readings
+bool prev1 = false;
+bool prev2 = false;
+bool prev3 = false;
 
 void setup() {
-  // begin serial port
-  Serial.begin (9600);
+  Serial.begin(115200);
+  pinMode(sensor1, INPUT_PULLUP);
+  pinMode(sensor2, INPUT_PULLUP);
+  pinMode(sensor3, INPUT_PULLUP);
 
-  // configure the trigger pin to output mode
-  pinMode(trigPin, OUTPUT);
-  // configure the echo pin to input mode
-  pinMode(echoPin, INPUT);
+  pinMode(motor1, OUTPUT);
+  pinMode(motor2, OUTPUT);
+  pinMode(motor3, OUTPUT);
+
+  pinMode(estop, INPUT_PULLUP);
+  pinMode(start, INPUT_PULLUP);
+
+  digitalWrite(motor1, LOW);
+  digitalWrite(motor2, LOW);
+  digitalWrite(motor3, LOW);
 }
 
 void loop() {
-  // generate 10-microsecond pulse to TRIG pin
-  digitalWrite(trigPin, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(trigPin, LOW);
+  // Read break beam sensors
+  bool beam1 = digitalRead(sensor1) == LOW;
+  bool beam2 = digitalRead(sensor2) == LOW;
+  bool beam3 = digitalRead(sensor3) == LOW;
 
-  // measure duration of pulse from ECHO pin
-  duration_us = pulseIn(echoPin, HIGH);
-
-  // calculate the distance
-  distance_cm = 0.017 * duration_us;
-
-  // print the value to Serial Monitor
-  Serial.print("distance: ");
-  Serial.print(distance_cm);
-  Serial.println(" cm");
-
-  delay(500);
-}
-
-
-
-
-bool block_clear = TRUE;
-
-void loop(){
-bool is_block_clear(){
-
-  if (sensor1){
-  //turn on indicator light
-  block_clear = FALSE
+  // Emergency stop (normally open button)
+  if (digitalRead(estop) == HIGH) {
+    emergencyStop = true;
+    running = false;
   }
-  while(!block_clear){
-    if(sensor2 & !block_clear){
-   //turn off indicator light
-    block_clear = TRUE
+  else{
+    emergencyStop = false;
+  }
+
+  // Start button
+  if (digitalRead(start) == LOW && !emergencyStop
+      && !beam1 && !beam2 && !beam3) {
+    running = true;
+  }
+
+  if (running && !emergencyStop) {
+
+    // Vehicle entering Block 2
+    if (beam1 && !prev1) {
+      if (block2 || !block1) emergencyStop = true;
+      block2 = true;
+    }
+    if (!beam1 && prev1) {
+      block1 = false;
+    }
+
+    // Vehicle entering Block 3
+    if (beam2 && !prev2) {
+      if (block3 || !block2) emergencyStop = true;
+      block3 = true;
+    }
+    if (!beam2 && prev2) {
+      block2 = false;
+    }
+
+    // Vehicle entering Block 1
+    if (beam3 && !prev3) {
+      if (block1 || !block3) emergencyStop = true;
+      block1 = true;
+    }
+    if (!beam3 && prev3) {
+      block3 = false;
     }
   }
-return block_clear;
+
+  // Save sensor readings
+  prev1 = beam1;
+  prev2 = beam2;
+  prev3 = beam3;
+
+  // Control brake motors
+  digitalWrite(motor1, running && block1 && !emergencyStop);
+  digitalWrite(motor2, running && block2 && !emergencyStop);
+  digitalWrite(motor3, running && block3 && !emergencyStop);
+
+  Serial.println("estop " + String(emergencyStop));
+  Serial.println("running " + String(running));
+  Serial.println("beam 1: " + String(beam1));
+  Serial.println("beam 2: " + String(beam2));
+  Serial.println("beam 3: " + String(beam3));
+  Serial.println("block 1: " + String(block1));
+  Serial.println("block 2: " + String(block2));
+  Serial.println("block 3: " + String(block3));
+
+  delay(300);
+  
 }
-
-}
-lalalalalalalalla
-this is a test 
-test 3
-
-5
-test2
-
-again test
-yayay
-huzzah
-
-
-
-hfoeferfnejn
